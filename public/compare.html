@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Welcome to Firebase Hosting</title>
+    <script defer src="/__/firebase/12.13.0/firebase-app-compat.js"></script>
+    <script defer src="/__/firebase/12.13.0/firebase-auth-compat.js"></script>
+    <script defer src="/__/firebase/12.13.0/firebase-firestore-compat.js"></script>
+    <script defer src="/__/firebase/init.js?useEmulator=true"></script>
+    <!-- 부트스트랩 CDN -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.7.1/dist/jquery.slim.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/popper.js@1.16.1/dist/umd/popper.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+    <!-- Firebase CSS -->
+    <style media="screen">
+      body { background: #ECEFF1; color: rgba(0,0,0,0.87); font-family: Roboto, Helvetica, Arial, sans-serif; margin: 0; padding: 0; }
+      #message { background: white; max-width: 960px; margin: 100px auto 16px; padding: 32px 24px; border-radius: 3px; }
+      #message h2 { color: #ffa100; font-weight: bold; font-size: 16px; margin: 0 0 8px; }
+      #message h1 { font-size: 22px; font-weight: 300; color: rgba(0,0,0,0.6); margin: 0 0 16px;}
+      #message p { line-height: 140%; margin: 16px 0 24px; font-size: 14px; }
+      #message a { display: block; text-align: center; background: #039be5; text-transform: uppercase; text-decoration: none; color: white; padding: 16px; border-radius: 4px; }
+      #message, #message a { box-shadow: 0 1px 3px rgba(0,0,0,0.12), 0 1px 2px rgba(0,0,0,0.24); }
+      #load { color: rgba(0,0,0,0.4); text-align: center; font-size: 13px; }
+      @media (max-width: 600px) {
+        body, #message { margin-top: 0; background: white; box-shadow: none; }
+        body { border-top: 16px solid #ffa100; }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="message" class="container">
+      <h2>Welcome</h2>
+      <h1>Car List</h1>
+      <p>오신것을 환영합니다.</p>
+      <form action="" id="newCar">
+        <fieldset>
+          <legend>새 자동차 정보 등록</legend>
+          <table>
+            <tr><th>NAME</th><td><input type="text" name="name" value="G80"></td></tr>
+            <tr><th>PRICE</th><td><input type="text" name="price" value="5900"></td></tr>
+            <tr><th>COMPANY</th><td><input type="text" name="company" value="GENESIS"></td></tr>
+            <tr><th>YEAR</th><td><input type="text" name="year" value="2024"></td></tr>
+            <tr><td colspan="2"><input data-btn-type="save" type="submit" value="등록"></td></tr>
+          </table>
+        </fieldset>
+      </form>
+      <hr>
+      <table id="carList" border="1" class="table table-hover">
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>NAME</th>
+            <th>PRICE</th>
+            <th>COMPANY</th>
+            <th>YEAR</th>
+            <th>수정</th>
+            <th>삭제</th>
+          </tr>
+        </thead>
+        <tbody id="carListBody"></tbody>
+      </table>
+    </div>
+
+    <script>
+      // window.onload가 아니기 때문에 내부에서 this는 document가 된다.
+      // 이벤트 핸들러 함수가 function이냐 화살표냐에 따라 this가 달라진다.
+      document.addEventListener('DOMContentLoaded', () => {
+        try {
+          let app = firebase.app();
+          let db = firebase.firestore();
+
+          window.deleteHandler = (target) => {
+            db.collection("cars").doc(target.dataset['id']).delete().then(() => {
+                console.log("Document successfully deleted!");
+                drawList();
+            }).catch((error) => {
+                console.error("Error removing document: ", error);
+            });
+          }
+
+          window.editHandler = (target) => {
+            // 1. 해당 _id와 동일한 레코드를 Firebase에서 검색
+            // 2. 화면의 입력 form에 표시한다.
+            // 3. [확인][취소] 기능을 추가한다.
+            console.log(1);
+            console.log("data-id:", target.dataset['id']);
+            var docRef = db.collection("cars").doc(target.dataset['id']);
+            docRef.get().then((doc) => {
+                if (doc.exists) {
+                  let form = document.getElementById("newCar");
+                  let car = doc.data();
+                  console.log("Document data:", car);
+                  form.name.value = car.name;
+                  form.price.value = car.price;
+                  form.company.value = car.company;
+                  form.year.value = car.year;
+
+                  // 등록 버튼을 [수정완료] 버튼으로 변경
+                  let submitBtn = document.querySelector('input[type=submit]');
+                  submitBtn.value = "수정완료"
+                  submitBtn.dataset.btnType = "edit";
+                } else {
+                    // doc.data() will be undefined in this case
+                    console.log("No such document!");
+                }
+            }).catch((error) => {
+                console.log("Error getting document:", error);
+            });
+          }
+
+          let carList = [];
+          // 여러번 활용하기 위해 함수로 만들기
+          function drawList() {
+            db.collection("cars").get().then((querySnapshot) => {
+              $('#carListBody').html("");
+              carList = [];
+              let rows = "";
+              querySnapshot.forEach((doc) => {
+                let car = doc.data();
+                car._id = doc.id;
+                carList.push(car);
+                rows += `<tr>
+                  <td>${car._id}</td>
+                  <td>${car.name}</td>
+                  <td>${car.price}</td>
+                  <td>${car.company}</td>
+                  <td>${car.year}</td>
+                  <td><button data-id="${car._id}" onclick="editHandler(this)">수정</button></td>
+                  <td><button data-id="${car._id}" onclick="deleteHandler(this)">삭제</button></td>
+                </tr>`;
+              });
+              document.getElementById("carListBody").innerHTML = rows;
+            });
+          }
+          // 최초 실행
+          drawList();
+
+          // 등록 버튼 이벤트 핸들러
+          let form = document.getElementById("newCar");
+          let saveFn = function(event) {
+            event.preventDefault();
+            let newCar = {
+              name: form.name.value,
+              price: form.price.value,
+              company: form.company.value,
+              year: form.year.value
+            }
+            // Add a second document with a generated ID.
+            db.collection("cars").add(newCar)
+            .then((docRef) => {
+                console.log("Document written with ID: ", docRef.id);
+                // 입력처리 모두 끝나면 다시 그려주기
+                drawList();
+            })
+            .catch((error) => {
+                console.error("Error adding document: ", error);
+            });
+          }
+          let editFn = function(event) {
+            event.preventDefault();
+            let newCar = {
+              name: form.name.value,
+              price: form.price.value,
+              company: form.company.value,
+              year: form.year.value
+            }
+            console.log("수정 완료 기능 실행");
+          }
+
+          form.onsubmit = function(event) {
+            event.preventDefault();
+            console.log("submit 버튼 눌렀다!");
+            // dataset에 어떤 기능인지 표시하기.
+            // console.log(event.target.querySelector("input[type=submit]"));
+            let btn = event.target.querySelector("input[type=submit]");
+            if(btn.dataset['btnType'] == 'edit') {
+              editFn(event);
+              btn.dataset['btnType'] == 'save';
+              btn.value ="등록";
+            } else {
+              console.log("=====> 등록 기능 실행")
+              saveFn(event);
+              btn.dataset['btnType'] == 'save';
+            }
+          }
+        } catch (e) {
+          console.error(e);
+        }
+      });
+    </script>
+    <script type="module">
+      // Import the functions you need from the SDKs you need
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/12.13.0/firebase-app.js";
+      // TODO: Add SDKs for Firebase products that you want to use
+      // https://firebase.google.com/docs/web/setup#available-libraries
+
+      // Your web app's Firebase configuration
+      const firebaseConfig = {
+        apiKey: "AIzaSyDSAIEVR_5wKhw2gumkpYXm2urtIY47pYI",
+        authDomain: "study21.firebaseapp.com",
+        projectId: "study21",
+        storageBucket: "study21.appspot.com",
+        messagingSenderId: "422619551959",
+        appId: "1:422619551959:web:09862523b64bc6f9fdb892"
+      };
+
+      // Initialize Firebase
+      const app = initializeApp(firebaseConfig);
+    </script>
+  </body>
+</html>
